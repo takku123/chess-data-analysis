@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess.com Country &amp; Opening Analytics</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">♟</div>
+        <div>
+          <h1>Chess.com Country &amp; Opening Analytics</h1>
+          <p class="subtitle" id="playerSubtitle">Loading player data…</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <form id="refreshForm" class="refresh-form">
+          <input
+            type="text"
+            id="usernameInput"
+            value="shivendra02467"
+            placeholder="Chess.com username"
+            aria-label="Chess.com username"
+          />
+          <button type="submit" id="refreshBtn" class="btn btn-primary">
+            ↻ Refresh Games
+          </button>
+        </form>
+        <button type="button" id="exportCsvBtn" class="btn btn-secondary">
+          ⬇ Export CSV
+        </button>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="status-banner hidden" role="status"></div>
+
+    <!-- Primary Analysis Tabs -->
+    <nav class="main-nav-tabs" role="tablist" aria-label="Analysis Views">
+      <button type="button" class="main-tab-btn active" data-tab="country" role="tab" aria-selected="true">
+        🌍 Country Analysis
+      </button>
+      <button type="button" class="main-tab-btn" data-tab="openings" role="tab" aria-selected="false">
+        ♟️ Openings &amp; Board Position Search
+      </button>
+    </nav>
+
+    <div id="countryTabView">
+    <!-- KPI Cards -->
+    <section class="kpi-grid" aria-label="Summary Metrics">
+      <article class="kpi-card">
+        <div class="kpi-label">Filtered Games</div>
+        <div class="kpi-value" id="kpiTotalGames">—</div>
+        <div class="kpi-sub" id="kpiCountriesCount">— countries faced</div>
+      </article>
+
+      <article class="kpi-card kpi-win">
+        <div class="kpi-label">Overall Win %</div>
+        <div class="kpi-value" id="kpiWinPct">—</div>
+        <div class="kpi-sub" id="kpiWinCount">— wins</div>
+      </article>
+
+      <article class="kpi-card kpi-loss">
+        <div class="kpi-label">Overall Loss %</div>
+        <div class="kpi-value" id="kpiLossPct">—</div>
+        <div class="kpi-sub" id="kpiLossCount">— losses</div>
+      </article>
+
+      <article class="kpi-card kpi-highlight-loss">
+        <div class="kpi-label">Highest Loss % Country</div>
+        <div class="kpi-value kpi-country" id="kpiWorstCountry">—</div>
+        <div class="kpi-sub" id="kpiWorstSub">Based on current min-games filter</div>
+      </article>
+
+      <article class="kpi-card kpi-highlight-win">
+        <div class="kpi-label">Highest Win % Country</div>
+        <div class="kpi-value kpi-country" id="kpiBestCountry">—</div>
+        <div class="kpi-sub" id="kpiBestSub">Based on current min-games filter</div>
+      </article>
+    </section>
+
+    <!-- Filter & Sort Controls -->
+    <section class="controls-panel" aria-label="Filters and Sorting">
+      <div class="control-group">
+        <label for="sortSelect">Sort Countries By</label>
+        <select id="sortSelect">
+          <option value="loss_pct_desc" selected>Loss % (Highest → Lowest)</option>
+          <option value="win_pct_desc">Win % (Highest → Lowest)</option>
+          <option value="win_pct_asc">Win % (Lowest → Highest)</option>
+          <option value="games_desc">Total Games (Most → Least)</option>
+          <option value="net_asc">Net Score (Worst → Best)</option>
+          <option value="net_desc">Net Score (Best → Worst)</option>
+          <option value="opp_rating_desc">Avg Opponent Rating (High → Low)</option>
+          <option value="name_asc">Country Name (A → Z)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="minGamesInput">Min Games per Country</label>
+        <div class="min-games-row">
+          <input type="number" id="minGamesInput" min="1" max="500" value="5" />
+          <div class="preset-pills" id="minGamesPresets">
+            <button type="button" class="pill" data-min="1">1+</button>
+            <button type="button" class="pill" data-min="3">3+</button>
+            <button type="button" class="pill active" data-min="5">5+</button>
+            <button type="button" class="pill" data-min="10">10+</button>
+            <button type="button" class="pill" data-min="20">20+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label for="timeClassFilter">Time Control</label>
+        <select id="timeClassFilter">
+          <option value="all" selected>All (Rapid + Bullet)</option>
+          <option value="rapid">Rapid Only</option>
+          <option value="bullet">Bullet Only</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="colorFilter">Piece Color</label>
+        <select id="colorFilter">
+          <option value="all" selected>All Colors (White &amp; Black)</option>
+          <option value="white">As White Only</option>
+          <option value="black">As Black Only</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="ratedFilter">Game Type</label>
+        <select id="ratedFilter">
+          <option value="all" selected>All Games</option>
+          <option value="rated">Rated Only</option>
+          <option value="unrated">Unrated Only</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="dateFilter">Time Range</label>
+        <select id="dateFilter">
+          <option value="all" selected>All Time</option>
+          <option value="30">Last 30 Days</option>
+          <option value="90">Last 90 Days</option>
+          <option value="180">Last 6 Months</option>
+          <option value="365">Last 12 Months</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="topNSelect">Countries Shown in Graphs</label>
+        <select id="topNSelect">
+          <option value="15">Top 15</option>
+          <option value="25" selected>Top 25</option>
+          <option value="40">Top 40</option>
+          <option value="all">All Matching</option>
+        </select>
+      </div>
+
+      <div class="control-group control-search">
+        <label for="searchInput">Search Country</label>
+        <input type="text" id="searchInput" placeholder="e.g. India, United States, Russia…" />
+      </div>
+    </section>
+
+    <!-- Primary Bar Graph -->
+    <section class="card chart-card">
+      <div class="card-header">
+        <div>
+          <h2>Win / Draw / Loss % by Country</h2>
+          <p class="card-subtitle" id="mainChartSubtitle">
+            Sorted by your selected metric. Click any bar to inspect games from that country.
+          </p>
+        </div>
+        <div class="chart-mode-tabs" id="mainChartModes" role="tablist">
+          <button type="button" class="tab-btn active" data-mode="stacked_pct">100% Stacked (W / D / L)</button>
+          <button type="button" class="tab-btn" data-mode="loss_pct">Loss % Bars</button>
+          <button type="button" class="tab-btn" data-mode="win_pct">Win % Bars</button>
+          <button type="button" class="tab-btn" data-mode="games_count">Game Count Bars</button>
+        </div>
+      </div>
+
+      <div class="chart-legend" id="mainChartLegend">
+        <span class="legend-item"><i class="dot dot-win"></i>Win %</span>
+        <span class="legend-item"><i class="dot dot-draw"></i>Draw %</span>
+        <span class="legend-item"><i class="dot dot-loss"></i>Loss %</span>
+      </div>
+
+      <div class="canvas-scroll-wrap" id="mainChartWrap">
+        <canvas id="mainBarCanvas"></canvas>
+      </div>
+    </section>
+
+    <!-- Secondary Charts Grid -->
+    <section class="charts-two-col">
+      <article class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>Grouped Comparison: Win % vs Loss % (Top Countries)</h2>
+            <p class="card-subtitle">Side-by-side vertical bar graph for quick comparison</p>
+          </div>
+        </div>
+        <div class="canvas-wrap-fixed">
+          <canvas id="groupedBarCanvas"></canvas>
+        </div>
+      </article>
+
+      <article class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2 id="breakdownTitle">Performance by Color &amp; Game Ending</h2>
+            <p class="card-subtitle" id="breakdownSubtitle">Overall filtered rapid games (click a country to focus)</p>
+          </div>
+          <button type="button" id="clearCountryFocusBtn" class="btn btn-small hidden">Reset to All</button>
+        </div>
+        <div class="canvas-wrap-fixed">
+          <canvas id="breakdownBarCanvas"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <!-- Country Detail Drawer / Card -->
+    <section class="card detail-card hidden" id="countryDetailPanel">
+      <div class="card-header">
+        <div>
+          <h2 id="detailHeading">Country Details</h2>
+          <p class="card-subtitle" id="detailSubheading"></p>
+        </div>
+        <button type="button" id="closeDetailBtn" class="btn btn-small">✕ Close</button>
+      </div>
+      <div class="detail-stats-row" id="detailStatsRow"></div>
+      <div class="detail-games-wrap">
+        <h3>Recent Games vs <span id="detailCountryNameSpan"></span></h3>
+        <div class="table-scroll small-table">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Mode</th>
+                <th>Color</th>
+                <th>Result</th>
+                <th>Ending</th>
+                <th>Opponent</th>
+                <th>Rating Diff</th>
+                <th>Link</th>
+              </tr>
+            </thead>
+            <tbody id="detailGamesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Full Sortable Table -->
+    <section class="card table-card">
+      <div class="card-header">
+        <div>
+          <h2>Country Breakdown Table</h2>
+          <p class="card-subtitle" id="tableSummaryText">Click column headers to sort, or click any row to inspect games.</p>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table" id="countryTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th class="sortable" data-sort="name">Country</th>
+              <th class="sortable num" data-sort="games">Games</th>
+              <th class="sortable num" data-sort="wins">Wins</th>
+              <th class="sortable num" data-sort="draws">Draws</th>
+              <th class="sortable num" data-sort="losses">Losses</th>
+              <th class="sortable num" data-sort="win_pct">Win %</th>
+              <th class="sortable num" data-sort="draw_pct">Draw %</th>
+              <th class="sortable num" data-sort="loss_pct">Loss %</th>
+              <th>W / D / L Distribution</th>
+              <th class="sortable num" data-sort="opp_rating">Avg Opp Rating</th>
+            </tr>
+          </thead>
+          <tbody id="countryTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+    </div><!-- /#countryTabView -->
+
+    <!-- Openings & Board Position Search Tab -->
+    <div id="openingsTabView" class="hidden">
+      <!-- Openings KPI Cards -->
+      <section class="kpi-grid" aria-label="Opening Summary Metrics">
+        <article class="kpi-card">
+          <div class="kpi-label">Matching Games</div>
+          <div class="kpi-value" id="opKpiGames">—</div>
+          <div class="kpi-sub" id="opKpiCount">— openings</div>
+        </article>
+        <article class="kpi-card kpi-win">
+          <div class="kpi-label">Win % (Filtered)</div>
+          <div class="kpi-value" id="opKpiWinPct">—</div>
+          <div class="kpi-sub" id="opKpiWinSub">— wins</div>
+        </article>
+        <article class="kpi-card kpi-loss">
+          <div class="kpi-label">Loss % (Filtered)</div>
+          <div class="kpi-value" id="opKpiLossPct">—</div>
+          <div class="kpi-sub" id="opKpiLossSub">— losses</div>
+        </article>
+        <article class="kpi-card kpi-highlight-loss">
+          <div class="kpi-label">Highest Loss % Opening</div>
+          <div class="kpi-value kpi-country" id="opKpiWorst">—</div>
+          <div class="kpi-sub" id="opKpiWorstSub">Min-games filter applied</div>
+        </article>
+        <article class="kpi-card kpi-highlight-win">
+          <div class="kpi-label">Highest Win % Opening</div>
+          <div class="kpi-value kpi-country" id="opKpiBest">—</div>
+          <div class="kpi-sub" id="opKpiBestSub">Min-games filter applied</div>
+        </article>
+      </section>
+
+      <!-- Opening Filters & Quick Checker -->
+      <section class="controls-panel" aria-label="Opening Filters">
+        <div class="control-group control-search">
+          <label for="opSearchInput">Have I Played This Opening? (Name, ECO, or Moves)</label>
+          <input
+            type="text"
+            id="opSearchInput"
+            placeholder="e.g. Sicilian, B20, Caro-Kann, or 1. e4 c5 2. Nf3"
+          />
+        </div>
+
+        <div class="control-group">
+          <label for="opGroupSelect">Group Openings By</label>
+          <select id="opGroupSelect">
+            <option value="family" selected>Opening Family (Broad)</option>
+            <option value="line">Opening Line (Variation)</option>
+            <option value="full">Exact Chess.com Variation</option>
+            <option value="eco">ECO Code (A00–E99)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="opSortSelect">Sort Openings By</label>
+          <select id="opSortSelect">
+            <option value="games_desc" selected>Most Played (Games)</option>
+            <option value="loss_pct_desc">Loss % (Highest → Lowest)</option>
+            <option value="win_pct_desc">Win % (Highest → Lowest)</option>
+            <option value="win_pct_asc">Win % (Lowest → Highest)</option>
+            <option value="name_asc">Opening Name (A → Z)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="opMinGamesInput">Min Games per Opening</label>
+          <div class="min-games-row">
+            <input type="number" id="opMinGamesInput" min="1" max="500" value="5" />
+            <div class="preset-pills" id="opMinGamesPresets">
+              <button type="button" class="pill" data-min="1">1+</button>
+              <button type="button" class="pill" data-min="3">3+</button>
+              <button type="button" class="pill active" data-min="5">5+</button>
+              <button type="button" class="pill" data-min="10">10+</button>
+              <button type="button" class="pill" data-min="20">20+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label for="opTimeClassFilter">Time Control</label>
+          <select id="opTimeClassFilter">
+            <option value="all" selected>All (Rapid + Bullet)</option>
+            <option value="rapid">Rapid Only</option>
+            <option value="bullet">Bullet Only</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="opColorFilter">Piece Color</label>
+          <select id="opColorFilter">
+            <option value="all" selected>All Colors (White &amp; Black)</option>
+            <option value="white">As White Only</option>
+            <option value="black">As Black Only</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="opRatedFilter">Game Type</label>
+          <select id="opRatedFilter">
+            <option value="all" selected>All Games</option>
+            <option value="rated">Rated Only</option>
+            <option value="unrated">Unrated Only</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="opDateFilter">Time Range</label>
+          <select id="opDateFilter">
+            <option value="all" selected>All Time</option>
+            <option value="30">Last 30 Days</option>
+            <option value="90">Last 90 Days</option>
+            <option value="180">Last 6 Months</option>
+            <option value="365">Last 12 Months</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="opTopNSelect">Openings in Bar Graphs</label>
+          <select id="opTopNSelect">
+            <option value="15">Top 15</option>
+            <option value="25" selected>Top 25</option>
+            <option value="40">Top 40</option>
+            <option value="all">All Matching</option>
+          </select>
+        </div>
+      </section>
+
+      <div id="opQuickMatchBanner" class="status-banner info hidden"></div>
+
+      <!-- Opening Bar Graphs -->
+      <section class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>Win / Draw / Loss % by Opening</h2>
+            <p class="card-subtitle">
+              Click any opening bar to filter its games or inspect its move tree on the board below.
+            </p>
+          </div>
+          <div class="chart-mode-tabs" id="opChartModes" role="tablist">
+            <button type="button" class="tab-btn active" data-mode="stacked_pct">100% Stacked (W / D / L)</button>
+            <button type="button" class="tab-btn" data-mode="loss_pct">Loss % Bars</button>
+            <button type="button" class="tab-btn" data-mode="win_pct">Win % Bars</button>
+            <button type="button" class="tab-btn" data-mode="games_count">Game Count Bars</button>
+          </div>
+        </div>
+        <div class="chart-legend" id="opChartLegend">
+          <span class="legend-item"><i class="dot dot-win"></i>Win %</span>
+          <span class="legend-item"><i class="dot dot-draw"></i>Draw %</span>
+          <span class="legend-item"><i class="dot dot-loss"></i>Loss %</span>
+        </div>
+        <div class="canvas-scroll-wrap">
+          <canvas id="opMainBarCanvas"></canvas>
+        </div>
+      </section>
+
+      <section class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>Top Openings Comparison: Win % vs Loss %</h2>
+            <p class="card-subtitle">Side-by-side vertical bar graph (click any bar group to load onto board)</p>
+          </div>
+        </div>
+        <div class="canvas-wrap-fixed">
+          <canvas id="opGroupedBarCanvas"></canvas>
+        </div>
+      </section>
+
+      <!-- Interactive Board Position Search & Explorer -->
+      <section class="card board-explorer-card" id="boardExplorerSection">
+        <div class="card-header">
+          <div>
+            <h2>Board Position Search &amp; Opening Explorer</h2>
+            <p class="card-subtitle" id="posIndexStatus">
+              Play moves on the board, edit pieces manually, or paste FEN / SAN moves to search all your rapid games (including transpositions).
+            </p>
+          </div>
+          <div class="board-mode-tabs" id="boardModeTabs">
+            <button type="button" class="tab-btn active" data-bmode="play">▶ Play Moves</button>
+            <button type="button" class="tab-btn" data-bmode="edit">✎ Setup / Edit Board</button>
+          </div>
+        </div>
+
+        <div class="explorer-grid">
+          <!-- Left: Chessboard + Input Controls -->
+          <div class="board-column">
+            <div class="board-toolbar">
+              <button type="button" class="btn btn-small" id="btnUndoMove">⟲ Undo</button>
+              <button type="button" class="btn btn-small" id="btnFlipBoard">⇄ Flip Board</button>
+              <button type="button" class="btn btn-small" id="btnResetBoard">↺ Start Pos</button>
+              <button type="button" class="btn btn-small hidden" id="btnClearBoard">🗑 Clear Board</button>
+              <label class="turn-toggle">
+                <span>Turn:</span>
+                <select id="boardTurnSelect">
+                  <option value="w" selected>White to move</option>
+                  <option value="b">Black to move</option>
+                </select>
+              </label>
+            </div>
+
+            <!-- Edit Mode Piece Palette -->
+            <div class="piece-palette hidden" id="piecePalette">
+              <span class="palette-label">Select piece to place:</span>
+              <div class="palette-buttons" id="paletteButtons"></div>
+            </div>
+
+            <div class="chessboard-wrap">
+              <div id="chessboard" class="chessboard" aria-label="Interactive Chessboard"></div>
+            </div>
+
+            <div class="move-line-box">
+              <span class="move-line-label">Current Line:</span>
+              <span id="currentMoveLine" class="move-line-text">Starting Position</span>
+            </div>
+
+            <div class="position-inputs">
+              <div class="pos-input-row">
+                <input
+                  type="text"
+                  id="fenInput"
+                  placeholder="Paste FEN position here…"
+                  aria-label="FEN Position"
+                />
+                <button type="button" class="btn btn-secondary" id="btnLoadFen">Load FEN</button>
+                <button type="button" class="btn btn-small" id="btnCopyFen" title="Copy current FEN">Copy</button>
+              </div>
+              <div class="pos-input-row">
+                <input
+                  type="text"
+                  id="movesInput"
+                  placeholder="Paste moves (e.g. 1. e4 c5 2. Nf3 d6 3. d4)"
+                  aria-label="Move Sequence"
+                />
+                <button type="button" class="btn btn-primary" id="btnLoadMoves">Apply Moves</button>
+              </div>
+              <div id="boardInputError" class="board-error hidden"></div>
+            </div>
+          </div>
+
+          <!-- Right: Position Match Results + Next Moves Explorer -->
+          <div class="explorer-results-column">
+            <div class="explorer-filters-bar">
+              <label class="checkbox-label">
+                <input type="checkbox" id="posMatchTurnCheck" checked />
+                <span>Match exact side to move</span>
+              </label>
+              <select id="posTimeClassFilter" aria-label="Filter position games by time control">
+                <option value="all" selected>Mode: All (Rapid + Bullet)</option>
+                <option value="rapid">Rapid Only</option>
+                <option value="bullet">Bullet Only</option>
+              </select>
+              <select id="posColorFilter" aria-label="Filter position games by your color">
+                <option value="all" selected>Your Color: All</option>
+                <option value="white">As White Only</option>
+                <option value="black">As Black Only</option>
+              </select>
+              <button type="button" class="btn btn-small" id="btnSearchPosition">🔍 Search Position</button>
+            </div>
+
+            <div class="pos-summary-box" id="posSummaryBox">
+              <div class="pos-stat">
+                <span class="lbl">Times Reached</span>
+                <strong id="posGamesCount">—</strong>
+              </div>
+              <div class="pos-stat">
+                <span class="lbl">Win %</span>
+                <strong id="posWinPct" style="color:#4ade80">—</strong>
+              </div>
+              <div class="pos-stat">
+                <span class="lbl">Draw %</span>
+                <strong id="posDrawPct" style="color:#facc15">—</strong>
+              </div>
+              <div class="pos-stat">
+                <span class="lbl">Loss %</span>
+                <strong id="posLossPct" style="color:#f87171">—</strong>
+              </div>
+              <div class="pos-stat">
+                <span class="lbl">Avg Opp Rating</span>
+                <strong id="posAvgRating">—</strong>
+              </div>
+            </div>
+
+            <div class="next-moves-card">
+              <h3>Next Moves Played From This Position (Click to Play)</h3>
+              <div class="table-scroll next-moves-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Move</th>
+                      <th class="num">Games</th>
+                      <th class="num">Win %</th>
+                      <th class="num">Loss %</th>
+                      <th>W / D / L</th>
+                    </tr>
+                  </thead>
+                  <tbody id="nextMovesBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="pos-games-card">
+              <h3 id="posGamesHeading">Games Reaching This Position</h3>
+              <div class="table-scroll pos-games-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Mode</th>
+                      <th>Color</th>
+                      <th>Result</th>
+                      <th>Opening</th>
+                      <th>Opponent</th>
+                      <th>Link</th>
+                    </tr>
+                  </thead>
+                  <tbody id="posGamesBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Full Openings Breakdown Table -->
+      <section class="card table-card">
+        <div class="card-header">
+          <div>
+            <h2>Openings Breakdown Table</h2>
+            <p class="card-subtitle" id="opTableSummary">
+              Click column headers to sort, or click "Board ♟" to explore that opening on the chessboard.
+            </p>
+          </div>
+          <button type="button" id="opExportCsvBtn" class="btn btn-secondary">⬇ Export Openings CSV</button>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="openingsTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th class="sortable" data-sort="eco">ECO</th>
+                <th class="sortable" data-sort="name">Opening</th>
+                <th class="sortable num" data-sort="games">Games</th>
+                <th class="sortable num" data-sort="wins">Wins</th>
+                <th class="sortable num" data-sort="draws">Draws</th>
+                <th class="sortable num" data-sort="losses">Losses</th>
+                <th class="sortable num" data-sort="win_pct">Win %</th>
+                <th class="sortable num" data-sort="draw_pct">Draw %</th>
+                <th class="sortable num" data-sort="loss_pct">Loss %</th>
+                <th>W / D / L Distribution</th>
+                <th class="sortable num" data-sort="opp_rating">Avg Opp Rating</th>
+                <th>Explore</th>
+              </tr>
+            </thead>
+            <tbody id="openingsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div><!-- /#openingsTabView -->
+  </div>
+
+  <!-- Floating Tooltip -->
+  <div id="chartTooltip" class="chart-tooltip hidden" role="tooltip"></div>
+
+  <!-- Pre-bundled data for instant file:// loading -->
+  <script src="data/dashboard_data.js"></script>
+  <script src="chess_engine.js"></script>
+  <script src="openings.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
